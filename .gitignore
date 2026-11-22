@@ -23,3 +23,6 @@ data/worktree-patches-*/
 
 # wrangler dev secrets (fake keys only, but still not committed)
 .dev.vars*
+
+# Symlinks to node_modules saved inside archived worktree leftovers
+archive/worktree-leftovers/**/node_modules

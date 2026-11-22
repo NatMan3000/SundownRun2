@@ -1,0 +1,545 @@
+diff --git a/src/editor/dev.ts b/src/editor/dev.ts
+index cb72f14..b32e01e 100644
+--- a/src/editor/dev.ts
++++ b/src/editor/dev.ts
+@@ -71,6 +71,8 @@
+ //                                          here" does); returns like swap (tunnel3)
+ //    __dev.editor('stretchTunnel')         the picked stretch's "Make it a tunnel" (tunnel3)
+ //    __dev.editor('roofOff')               the picked stretch's "Take the roof off" (tunnel3)
++//    __dev.editor('lastFit')               what the last tunnel click's fit did: spots asked about, builds
++//                                          judged, ms taken, and why each judged spot was refused (round D)
+ //    __dev.editor('tunnelHere', [x, z])    what the Tunnel tool's hover shows at a map spot: whether a
+ //                                          150 m tunnel fits with its middle there, its ramps, and if
+ //                                          not, why and what to try; and what the Height tool's hover
+@@ -107,7 +109,7 @@ import { useGame } from '../core/store'
+ import { getTrackFile } from '../track/registry'
+ import { getTrack } from '../track/current'
+ import type { P } from './geom'
+-import { tunnelBlocker, tunnelWhy } from './tunnelPlace'
++import { lastTunnelFit, tunnelBlocker, tunnelWhy } from './tunnelPlace'
+ import { tunnelStartFor } from './pieces'
+ import {
+   type EditorTool,
+@@ -259,7 +261,7 @@ function crossingsSummary() {
+ function editorCommand(cmd: string, arg?: unknown): unknown {
+   switch (cmd) {
+     case 'help':
+-      return 'stroke [[x,z]...] | shape circle|eight|square|hairpin|kidney | file | save | saveAsNew | testDrive | new [baseWorld] | open id | undo | redo | newTrack [world] | newTrackNow [world] | ask | answer save|discard|cancel|yes | library | clear | clearYes | clearNo | clearNow | random [seed] | askRandom | pencilPlan [[x,z]...] | fit | view [cx,cz,mpp] or pointIndex | drive | driveFeed [[x,z]...] | driveFinish | driveCancel | driveClear | map | mapClose | selftest | checks | state | smooth | roughness | bend [at,dx,dz,reach] | straight [from,to] | curve [from,to,x,z] | corners | corner [i] or [i,radius] | screen at|[x,z] | tool name | steady 0..3 | crossings | selectCrossing i | swap i|[x,z] | under [i,pass] | makeBridge [i,pass] | tunnel [i,pass] | stretchTunnel | roofOff | tunnelHere [x,z] | stretch [from,to,tool] | pickStretch [tool,at] | limits | marks | raise [from,to,h] | raisePoint [i,h] | smoothBumps [from,to] | problems | findFixes | selectProblem key|i | fix key|i | fixAll | pins'
++      return 'stroke [[x,z]...] | shape circle|eight|square|hairpin|kidney | file | save | saveAsNew | testDrive | new [baseWorld] | open id | undo | redo | newTrack [world] | newTrackNow [world] | ask | answer save|discard|cancel|yes | library | clear | clearYes | clearNo | clearNow | random [seed] | askRandom | pencilPlan [[x,z]...] | fit | view [cx,cz,mpp] or pointIndex | drive | driveFeed [[x,z]...] | driveFinish | driveCancel | driveClear | map | mapClose | selftest | checks | state | smooth | roughness | bend [at,dx,dz,reach] | straight [from,to] | curve [from,to,x,z] | corners | corner [i] or [i,radius] | screen at|[x,z] | tool name | steady 0..3 | crossings | selectCrossing i | swap i|[x,z] | under [i,pass] | makeBridge [i,pass] | tunnel [i,pass] | stretchTunnel | roofOff | tunnelHere [x,z] | lastFit | stretch [from,to,tool] | pickStretch [tool,at] | limits | marks | raise [from,to,h] | raisePoint [i,h] | smoothBumps [from,to] | problems | findFixes | selectProblem key|i | fix key|i | fixAll | pins'
+     case 'stroke':
+       return strokeResult(toPoints(arg))
+     case 'shape':
+@@ -379,6 +381,8 @@ function editorCommand(cmd: string, arg?: unknown): unknown {
+       const ok = cmd === 'under' ? sendUnder(c.at, which) : cmd === 'tunnel' ? tunnelUnder(c.at, which) : makeBridge(c.at, which ?? (c.over ?? 0))
+       return { ok, message: useEditor.getState().message?.text ?? '', crossings: crossingsSummary() }
+     }
++    case 'lastFit':
++      return lastTunnelFit()
+     case 'tunnelHere': {
+       const [x, z] = Array.isArray(arg) ? arg.map(Number) : []
+       if (![x, z].every(Number.isFinite)) return 'tunnelHere needs [x, z]'
+diff --git a/src/editor/mapDraw.ts b/src/editor/mapDraw.ts
+index 84af41c..cc09e5f 100644
+--- a/src/editor/mapDraw.ts
++++ b/src/editor/mapDraw.ts
+@@ -1222,14 +1222,21 @@ function drawTunnel(ctx: CanvasRenderingContext2D, rc: RoadCurve, at: number, le
+   }
+ }
+ 
+-/** Points along the road's middle from `at` for `metres` (negative: backwards), every 4 m or so. */
+-function roadAlong(rc: RoadCurve, at: number, metres: number): P[] {
++/** Points along the road from `at` for `metres` (negative: backwards), every 4 m or so: its middle, or `off` metres to its right. */
++function roadAlong(rc: RoadCurve, at: number, metres: number, off = 0): P[] {
+   const steps = Math.max(4, Math.ceil(Math.abs(metres) / 4))
+   const pts: P[] = []
+-  for (let k = 0; k <= steps; k++) pts.push(frameAt(rc, advanceAt(rc, at, (metres * k) / steps)).p)
++  for (let k = 0; k <= steps; k++) {
++    const f = frameAt(rc, advanceAt(rc, at, (metres * k) / steps))
++    pts.push(off ? { x: f.p.x + f.right.x * off, z: f.p.z + f.right.z * off } : f.p)
++  }
+   return pts
+ }
+ 
++/** How a footprint's ramps are drawn: paler than the covered part, but clear from far out (round D). */
++const RAMP_FILL = 0.3
++const RAMP_EDGE = 0.9
++
+ /**
+  * A tunnel's whole footprint: each ramp down beyond the covered part in a lighter shade of the
+  * tunnel's colour with its length ("ramp 200 m"), the covered part ("TUNNEL 150 m": drawn here only
+@@ -1241,19 +1248,35 @@ function drawTunnelFootprint(ctx: CanvasRenderingContext2D, rc: RoadCurve, f: Tu
+   const half = roadWidth / 2 + TUNNEL_WALL
+   if (f.covered) drawTunnel(ctx, rc, f.at, f.length, roadWidth, 0.6, true)
+   const end = advanceAt(rc, f.at, f.length)
+-  const ramps: [P[], number][] = []
+-  if (f.rampIn > 0) ramps.push([roadAlong(rc, f.at, -f.rampIn), f.rampIn])
+-  if (f.rampOut > 0) ramps.push([roadAlong(rc, end, f.rampOut), f.rampOut])
++  // Each ramp from the tunnel's mouth out to where the dig starts (its last point).
++  const ramps: [P[], number, number, number][] = []
++  if (f.rampIn > 0) ramps.push([roadAlong(rc, f.at, -f.rampIn), f.rampIn, f.at, -f.rampIn])
++  if (f.rampOut > 0) ramps.push([roadAlong(rc, end, f.rampOut), f.rampOut, end, f.rampOut])
++  // A paler shade of the tunnel's colour where it fits (amber where it can't).
++  const rampColour = f.ok ? PALETTE.planetRing : PALETTE.chevron
+   // Every band first, then the labels on top: the reason and what to try by the pointer (clear of
+   // its icon), then each ramp's length and what is in the way.
+   const blocker = f.blocker ? roadAlong(rc, f.blocker.from, Math.max(8, metresBetween(rc, f.blocker.from, f.blocker.to))) : null
+   ctx.save()
+   ctx.lineCap = 'butt'
+   ctx.strokeStyle = colour
+-  for (const [pts] of ramps) {
+-    ctx.globalAlpha = 0.18
+-    wideLine(ctx, pts, 2 * half, 4)
++  for (const [pts, , from, metres] of ramps) {
++    ctx.strokeStyle = rampColour
++    ctx.globalAlpha = RAMP_FILL
++    wideLine(ctx, pts, 2 * half, 6)
++    // Solid edges along both sides and a tick across where the dig starts: they read over any ground.
++    ctx.globalAlpha = RAMP_EDGE
++    ctx.lineWidth = 2
++    for (const side of [-1, 1]) {
++      line(ctx, roadAlong(rc, from, metres, side * half), false)
++      ctx.stroke()
++    }
++    const tip = frameAt(rc, advanceAt(rc, from, metres))
++    ctx.lineWidth = 3
++    line(ctx, [{ x: tip.p.x - tip.right.x * half, z: tip.p.z - tip.right.z * half }, { x: tip.p.x + tip.right.x * half, z: tip.p.z + tip.right.z * half }], false)
++    ctx.stroke()
+   }
++  ctx.strokeStyle = colour
+   if (!f.ok) {
+     // The covered part, amber: it can't go here.
+     ctx.globalAlpha = 0.4
+@@ -1281,7 +1304,7 @@ function drawTunnelFootprint(ctx: CanvasRenderingContext2D, rc: RoadCurve, f: Tu
+     const k = Math.floor(pts.length / 2)
+     const mid = pts[k]
+     const m = worldToScreen(mid.x, mid.z, headingAt(pts, k))
+-    placePill(ctx, `ramp ${Math.round(metres)} m`, m.sx, m.sy, [0, 24, -24, 48], colour)
++    placePill(ctx, `ramp ${Math.round(metres)} m`, m.sx, m.sy, [0, 24, -24, 48], rampColour)
+   }
+   if (blocker) {
+     const k = Math.floor(blocker.length / 2)
+diff --git a/src/editor/selfTestTunnelCrossing.ts b/src/editor/selfTestTunnelCrossing.ts
+index f650dc0..c534500 100644
+--- a/src/editor/selfTestTunnelCrossing.ts
++++ b/src/editor/selfTestTunnelCrossing.ts
+@@ -44,7 +44,7 @@ import { DEFAULT_BASE_WORLD, draftFromFile, pointGroundOf } from './draftFile'
+ import { type GroundFn, BRIDGE_GAP, buildAndCheck, builtGapAt, crossingNear, crossingsWithTunnels, keepOverOf, matchHeading, roadCrossings, tryOneWay, tunnelDraft } from './bridges'
+ import { checkVerdict } from './checks'
+ import type { P } from './geom'
+-import { advanceAt, metresBetween, roadCurve, sectionRedraw } from './road'
++import { advanceAt, frameAt, metresBetween, roadCurve, sectionRedraw } from './road'
+ import { fitTunnelAt, fitWords, quickTunnelCheck, tunnelBlocker, tunnelWhy } from './tunnelPlace'
+ import { tunnelStartFor } from './pieces'
+ import { judgeDraft } from './judge'
+@@ -347,6 +347,76 @@ export function tunnelCrossingRows(check: Check, store: EditorStore | undefined,
+     return bad.length ? bad : `moved ${Math.round(f.moved)} m, ${f.length} m long: "${words}"`
+   })
+ 
++  check('Tunnel fit: the same road and click always give the same tunnel: on a fresh load; after a ramp came and went with the game built in between; after the same road was asked about with barriers on; through the real editor store after edits and Undos; and on a computer so slow each tick of its clock is 50 ms', () => {
++    const load = (): Draft => ({ ...draftFromFile(afterglowJson as unknown as TrackFile, true), id: 'selftest-same' })
++    const said = (f: ReturnType<typeof fitTunnelAt>): string => (f.ok ? `at ${f.piece.at.toFixed(3)}, ${f.length} m` : `refused (${f.message.slice(0, 70)})`)
++    const bad: string[] = []
++    // By the start line: the fit has to look a long way (the slowest kind of click).
++    const START_CLICK = 2.0
++    const fresh = fitTunnelAt(load(), START_CLICK, 150, 'selftest-same', {})
++    if (!fresh.ok) return [`on a fresh load nothing fits by the start line: ${fresh.message}`]
++    const want = said(fresh)
++    // 1. A ramp came and went, the game built each time and handed on (as the live preview does).
++    {
++      const d = load()
++      // (1600 m on: a ramp there pins the racing line, so a line kept from that build would be 3 m off.)
++      const rampAt = advanceAt(roadCurve(d.points), START_CLICK, 1600)
++      const withRamp = judgeDraft({ ...d, pieces: [...d.pieces, { type: 'ramp', at: rampAt }] }, d.id)
++      const after = judgeDraft(d, d.id, {}, withRamp.runtime)
++      const plain = judgeDraft(load(), d.id)
++      const a = after.runtime?.racingLine.offset
++      const b = plain.runtime?.racingLine.offset
++      let worst = a && b && a.length === b.length ? 0 : Infinity
++      if (a && b && a.length === b.length) for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]))
++      if (worst > 1e-6) bad.push(`after a ramp came and went the game's racing line is ${worst.toFixed(2)} m from a fresh build's: a build depends on what was built before it`)
++      const got = said(fitTunnelAt(d, START_CLICK, 150, d.id, {}, after.runtime, after))
++      if (got !== want) bad.push(`after a ramp came and went: ${got} (fresh: ${want})`)
++    }
++    // 2. The same road (the very same points) asked about with barriers on first, then as it is.
++    {
++      const d = load()
++      const fits = tunnelStartFor(roadCurve(d.points), advanceAt(roadCurve(d.points), START_CLICK, fresh.moved), fresh.length)
++      const asIs = quickTunnelCheck(d, fits, fresh.length, d.id)
++      const walled = quickTunnelCheck({ ...d, roadSettings: { ...(d.roadSettings ?? {}), barriers: 'walls' } }, fits, fresh.length, d.id)
++      if (!asIs.ok) bad.push('the quick check refuses the spot the fit chose')
++      if (walled.ok || walled.refusal?.kind !== 'barriers') bad.push(`with barriers on, the same road's quick check says ${walled.ok ? 'it fits' : walled.refusal?.kind ?? walled.error}: an answer kept for the road without them`)
++      const got = said(fitTunnelAt(d, START_CLICK, 150, d.id, {}))
++      if (got !== want) bad.push(`after asking with barriers on: ${got} (fresh: ${want})`)
++    }
++    // 3. The real editor store: a ramp placed and undone, a tunnel placed elsewhere and undone, then the click.
++    if (store) {
++      const d = load()
++      store.replaceDraft(d, null)
++      const rc = roadCurve(d.points)
++      store.setTool('place', 'ramp')
++      store.placeAt(frameAt(rc, advanceAt(rc, START_CLICK, 1600)).p)
++      store.undo()
++      store.setTool('place', 'tunnel')
++      store.placeAt(frameAt(rc, advanceAt(rc, START_CLICK, 1900)).p)
++      store.undo()
++      store.placeAt(frameAt(rc, START_CLICK).p)
++      const st = store.useEditor.getState()
++      const t = st.draft.pieces.find((p, i) => p.type === 'tunnel' && i >= d.pieces.length)
++      const got = t?.type === 'tunnel' ? `at ${t.at.toFixed(3)}, ${t.length ?? 150} m` : `refused (${(st.message?.text ?? '').slice(0, 70)})`
++      if (got !== want) bad.push(`in the editor after edits and Undos: ${got} (fresh: ${want})`)
++    }
++    // 4. A slow computer: every look at the clock is 50 ms later.
++    {
++      const was = Object.getOwnPropertyDescriptor(performance, 'now')
++      let t = performance.now()
++      Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => (t += 50) })
++      let got = ''
++      try {
++        got = said(fitTunnelAt(load(), START_CLICK, 150, 'selftest-same', {}))
++      } finally {
++        if (was) Object.defineProperty(performance, 'now', was)
++        else delete (performance as { now?: unknown }).now
++      }
++      if (got !== want) bad.push(`on a slow computer: ${got} (fresh: ${want})`)
++    }
++    return bad.length ? bad : `every way: ${want} (moved ${Math.round(fresh.moved)} m)`
++  })
++
+   check("Tunnel refusals read in Josh's words and say where the thing in the way is: by a loop, a wall ride and the start line on Afterglow, never a piece number, with what it needs and an amber spot on the road", () => {
+     const d = { ...draftFromFile(afterglowJson as unknown as TrackFile, true), id: 'selftest-why' }
+     const rc = roadCurve(d.points)
+diff --git a/src/editor/tunnelPlace.ts b/src/editor/tunnelPlace.ts
+index 6e7df22..a1ff443 100644
+--- a/src/editor/tunnelPlace.ts
++++ b/src/editor/tunnelPlace.ts
+@@ -38,10 +38,10 @@
+ import type { TrackRuntime } from '../track/types'
+ import { trackInternals } from '../track/build'
+ import { validateTrack } from '../track/validate'
+-import { buildCenterline } from '../track/road'
++import { tunnelPlanner } from '../track/road'
+ import { makeNaturalTerrain, type NaturalTerrain } from '../track/terrain'
+-import type { TunnelRefusal, TunnelWhere } from '../track/tunnels'
+-import { TRACK_DEFAULTS, type Piece } from '../track/schema'
++import { TUNNEL_MAX_LENGTH, TUNNEL_MIN_LENGTH, type TunnelDigs, type TunnelRefusal, type TunnelWhere } from '../track/tunnels'
++import { TRACK_DEFAULTS, type Piece, type ResolvedTrackFile } from '../track/schema'
+ import type { Draft } from './draft'
+ import { fileOfDraft } from './draftFile'
+ import { gateTitle, isGameBug, judgeDraft, newFailures, type Judged } from './judge'
+@@ -102,29 +102,37 @@ export interface QuickTunnel {
+ }
+ 
+ const natCache = new Map<string, NaturalTerrain>()
+-const quickCache = new WeakMap<Draft['points'], Map<string, QuickTunnel>>()
+ 
+ /**
+- * Would a tunnel `length` metres long starting at `at` fit on draft `d`? Asks the track builder's
+- * planner only (src/track/tunnels.ts, on the road's centre line: no ground, meshes or checks), so it
+- * is quick enough to answer while the pointer moves; answers are kept per road and spot. The checks
+- * still have the last word when it is placed (judgeTunnel). `existing`: the index of a tunnel the
+- * draft already has, to ask about it instead of adding one.
++ * One road's tunnel planner (road.ts tunnelPlanner) with the answers it has given: the draft's file is
++ * validated and its centre line worked out once, then each question costs only the planner.
+  */
+-export function quickTunnelCheck(d: Draft, at: number, length: number, id: string, params: Record<string, number> = {}, existing?: number): QuickTunnel {
+-  const key = `${existing ?? 'new'}|${at.toFixed(3)}|${length}|${d.startAt}|${d.width}|${JSON.stringify(d.pieces)}|${JSON.stringify(params)}`
+-  let memo = quickCache.get(d.points)
+-  if (!memo) {
+-    memo = new Map()
+-    quickCache.set(d.points, memo)
++interface PlanBase {
++  file: ResolvedTrackFile | null
++  error: string | null
++  plan: ((pieces: ResolvedTrackFile['pieces']) => TunnelDigs) | null
++  answers: Map<string, QuickTunnel>
++}
++/**
++ * Per road (the points array, by identity) and then by everything else in the track file and the live
++ * settings: two drafts that share their points but differ in anything else (the world, the road's
++ * width or surface, the start line, a piece) never share an answer.
++ */
++const planBases = new WeakMap<Draft['points'], Map<string, PlanBase>>()
++
++function planBaseFor(d: Draft, id: string, params: Record<string, number>): PlanBase {
++  const f = fileOfDraft(d, id)
++  const key = JSON.stringify({ ...f, road: { ...f.road, points: null } }) + JSON.stringify(params)
++  let byFile = planBases.get(d.points)
++  if (!byFile) {
++    byFile = new Map()
++    planBases.set(d.points, byFile)
+   }
+-  const known = memo.get(key)
++  const known = byFile.get(key)
+   if (known) return known
+-  const next: Draft = existing === undefined ? { ...d, pieces: [...d.pieces, { type: 'tunnel', at, length } as Piece] } : d
+-  const index = existing ?? next.pieces.length - 1
+-  let out: QuickTunnel
+-  const v = validateTrack(fileOfDraft(next, id))
+-  if (!v.ok || !v.track) out = { ok: false, refusal: null, error: v.errors[0]?.message ?? 'the track has a problem', rampIn: 0, rampOut: 0, depth: 0 }
++  let base: PlanBase
++  const v = validateTrack(f)
++  if (!v.ok || !v.track) base = { file: null, error: v.errors[0]?.message ?? 'the track has a problem', plan: null, answers: new Map() }
+   else {
+     const file = v.track
+     const envKey = JSON.stringify(file.environment)
+@@ -137,7 +145,43 @@ export function quickTunnelCheck(d: Draft, at: number, length: number, id: strin
+     const banking = file.road.banking
+     const bank = banking.adjustable && typeof params.bankDeg === 'number' ? params.bankDeg : banking.maxDeg
+     try {
+-      const plan = buildCenterline(file, bank, nat).tunnels.plans.find((pl) => pl.index === index)
++      base = { file, error: null, plan: tunnelPlanner(file, bank, nat), answers: new Map() }
++    } catch (err) {
++      base = { file, error: (err as Error).message, plan: null, answers: new Map() }
++    }
++  }
++  if (byFile.size > 16) byFile.clear()
++  byFile.set(key, base)
++  return base
++}
++
++/**
++ * Would a tunnel `length` metres long starting at `at` fit on draft `d`? Asks the track builder's
++ * planner only (src/track/tunnels.ts, on the road's centre line: no ground, meshes or checks), so it
++ * is quick enough to answer while the pointer moves, and for every spot a click's fit looks at. The
++ * answer depends only on the draft, the spot and the settings, never on what was asked before. The
++ * checks still have the last word when it is placed (judgeTunnel). `existing`: the index of a tunnel
++ * the draft already has, to ask about it instead of adding one.
++ */
++export function quickTunnelCheck(d: Draft, at: number, length: number, id: string, params: Record<string, number> = {}, existing?: number): QuickTunnel {
++  const fresh = existing === undefined
++  // A spot or length the file itself wouldn't take: the validator's words, the slow way.
++  if (fresh && (!(at >= 0 && at < d.points.length) || !(length >= TUNNEL_MIN_LENGTH && length <= TUNNEL_MAX_LENGTH))) {
++    const v = validateTrack(fileOfDraft({ ...d, pieces: [...d.pieces, { type: 'tunnel', at, length } as Piece] }, id))
++    return { ok: false, refusal: null, error: v.errors[0]?.message ?? 'the track has a problem', rampIn: 0, rampOut: 0, depth: 0 }
++  }
++  const base = planBaseFor(d, id, params)
++  const key = `${existing ?? 'new'}|${at.toFixed(3)}|${length}`
++  const known = base.answers.get(key)
++  if (known) return known
++  let out: QuickTunnel
++  if (!base.file || !base.plan) out = { ok: false, refusal: null, error: base.error ?? 'the track has a problem', rampIn: 0, rampOut: 0, depth: 0 }
++  else {
++    // The piece as the validator resolves it (a tunnel's at and length pass through as they are).
++    const pieces = fresh ? [...base.file.pieces, { type: 'tunnel' as const, at, length }] : base.file.pieces
++    const index = existing ?? pieces.length - 1
++    try {
++      const plan = base.plan(pieces).plans.find((pl) => pl.index === index)
+       out = plan
+         ? { ok: !plan.problem, refusal: plan.refusal, rampIn: plan.rampIn, rampOut: plan.rampOut, depth: plan.depth }
+         : { ok: false, refusal: null, error: "the game couldn't plan it", rampIn: 0, rampOut: 0, depth: 0 }
+@@ -145,8 +189,8 @@ export function quickTunnelCheck(d: Draft, at: number, length: number, id: strin
+       out = { ok: false, refusal: null, error: (err as Error).message, rampIn: 0, rampOut: 0, depth: 0 }
+     }
+   }
+-  if (memo.size > 400) memo.clear()
+-  memo.set(key, out)
++  if (base.answers.size > 2000) base.answers.clear()
++  base.answers.set(key, out)
+   return out
+ }
+ 
+@@ -221,9 +265,24 @@ const FIT_REACH = 500
+ const FIT_STEP = 20
+ /** Shorter lengths a click may fall back to, metres (never below TUNNEL_EDIT_MIN). */
+ const FIT_LENGTHS = [120, 90, 60, TUNNEL_EDIT_MIN]
+-/** At most this many full builds while looking (each candidate first passes quickTunnelCheck), and this long (ms). */
++/**
++ * At most this many full builds while looking (each candidate first passes quickTunnelCheck). A count,
++ * never a time: the same road and click give the same tunnel on any computer, however busy (round D:
++ * with a 3 s budget, a click by the start line came out differently on a slow page).
++ */
+ const FIT_JUDGES = 8
+-const FIT_BUDGET_MS = 3000
++
++/** What the last fit did (__dev.editor('lastFit')): how many spots it asked the planner about, how many it built, and how long it took. */
++export interface TunnelFitTrace {
++  quick: number
++  judged: number
++  ms: number
++  refusedByChecks: string[]
++}
++let lastFit: TunnelFitTrace | null = null
++export function lastTunnelFit(): TunnelFitTrace | null {
++  return lastFit
++}
+ 
+ /**
+  * A tunnel `length` metres long with its middle at `middle` (an `at`) on draft `d`, or the nearest
+@@ -247,29 +306,38 @@ export function fitTunnelAt(d: Draft, middle: number, length: number, id: string
+     const w = tunnelWhy(asked, length)
+     return { ok: false, message: `Can't put a tunnel here: ${w.why}. ${w.tryThis}` }
+   }
+-  // Nearest first: each metre moved costs as much as a metre and a half of tunnel lost.
++  // Nearest first: each metre moved costs as much as a metre and a half of tunnel lost. (A stable sort
++  // on a fixed list: ties always go the same way.)
+   const candidates: { off: number; len: number; cost: number }[] = []
+   for (const len of lengths) for (const off of offsets) candidates.push({ off, len, cost: Math.abs(off) + 1.5 * (length - len) })
+   candidates.sort((a, b) => a.cost - b.cost)
++  const trace: TunnelFitTrace = { quick: 0, judged: 0, ms: 0, refusedByChecks: [] }
++  lastFit = trace
+   const t0 = performance.now()
++  const done = <T,>(out: T): T => {
++    trace.ms = Math.round(performance.now() - t0)
++    return out
++  }
+   for (const { off, len } of candidates) {
+-    if (performance.now() - t0 > FIT_BUDGET_MS) break
+     const at = tunnelStartFor(rc, advanceAt(rc, middle, off), len)
+     const q = quickTunnelCheck(d, at, len, id, params)
++    trace.quick++
+     if (!q.ok) continue
+     const piece: Piece & { type: 'tunnel' } = { type: 'tunnel', at }
+     if (len !== TRACK_DEFAULTS.tunnelLength) piece.length = len
+     const next: Draft = { ...d, pieces: [...d.pieces, piece] }
+     const v = judgeTunnel(judged, next, index, id, params, previous)
+     judges++
++    trace.judged = judges
+     if (!('gates' in judged)) judged = judgeDraft(d, id, params, previous)
+-    if (v.ok) return { ok: true, piece, moved: off, length: len, asked: length, verdict: v }
++    if (v.ok) return done({ ok: true, piece, moved: off, length: len, asked: length, verdict: v })
++    trace.refusedByChecks.push(`${off} m, ${len} m: ${v.message.slice(0, 120)}`)
+     firstWords ||= v.message
+     if (judges >= FIT_JUDGES) break
+   }
+   const w = tunnelWhy(asked, length)
+-  if (!asked.ok) return { ok: false, message: `Can't put a tunnel here: ${w.why}. There's no room for one within ${FIT_REACH} m of here either. ${w.tryThis}` }
+-  return { ok: false, message: firstWords || `Can't put a tunnel here: there's no room for one within ${FIT_REACH} m of here.` }
++  if (!asked.ok) return done({ ok: false, message: `Can't put a tunnel here: ${w.why}. There's no room for one within ${FIT_REACH} m of here either. ${w.tryThis}` })
++  return done({ ok: false, message: firstWords || `Can't put a tunnel here: there's no room for one within ${FIT_REACH} m of here.` })
+ }
+ 
+ /** What a fitted tunnel's click did, in Josh's words: where it went if it moved, and its length if shorter. */
+diff --git a/src/track/build.ts b/src/track/build.ts
+index 573bc1c..ecd1ccf 100644
+--- a/src/track/build.ts
++++ b/src/track/build.ts
+@@ -22,7 +22,7 @@
+ import * as THREE from 'three'
+ import type { ResolvedTrackFile, BoostPiece, RampPiece, WallRidePiece, TunnelPiece } from './schema'
+ import { TRACK_DEFAULTS } from './schema'
+-import type { BoostZone, GroundPose, PropAnchor, ResolvedPiece, TrackFrame, TrackRuntime, TrackWorldInfo } from './types'
++import type { BoostZone, GroundPose, PropAnchor, ResolvedPiece, TrackFrame, TrackRuntime, TrackSamples, TrackWorldInfo } from './types'
+ import {
+   BIGAIR_LAYOUT,
+   flattenToRoad,
+@@ -103,6 +103,8 @@ export interface TrackInternals {
+   nat: NaturalTerrain
+   natGrid: NaturalGrid
+   envKey: string
++  /** What shapes the racing line besides the plan view (racingLineKey): a later build reuses this line only if its own is the same. */
++  lineKey: string
+   /** Build time in ms (for the checker and check-tracks). */
+   buildMs: number
+   /** Ramp collision meshes: one closed solid per ramp. */
+@@ -141,6 +143,19 @@ export interface TrackInternals {
+ 
+ const internals = new WeakMap<TrackRuntime, TrackInternals>()
+ 
++/** The racing line's bounds in short: the road's width and surface at every sample, the pins, and the edge margin. */
++function racingLineKey(S: TrackSamples, pinned: readonly { s0: number; s1: number; value?: number }[], edgeMargin: number): string {
++  let h = 2166136261
++  const mix = (v: number): void => {
++    h = Math.imul(h ^ (Math.round(v * 1000) | 0), 16777619)
++  }
++  for (let i = 0; i < S.count; i++) {
++    mix(S.halfWidth[i])
++    mix(S.surface[i])
++  }
++  return `${S.count}|${edgeMargin}|${JSON.stringify(pinned)}|${h >>> 0}`
++}
++
+ /** The builder's extras for a runtime (colliders and rebuilds use them). */
+ export function trackInternals(t: TrackRuntime): TrackInternals | undefined {
+   return internals.get(t)
+@@ -337,14 +352,19 @@ export function buildTrack(file: ResolvedTrackFile, params: Record<string, numbe
+     const len = r.piece.length ?? 12
+     pinned.push({ s0: q.wrapS(r.s - len / 2 - 25), s1: q.wrapS(r.s + len / 2 + 5), value: r.piece.offset ?? 0 })
+   }
+-  // A live bank change leaves the road's plan view untouched: keep the line, redo the speeds.
++  // A live bank change leaves the road's plan view untouched: keep the line, redo the speeds. Only
++  // when the line's bounds are the same too (lineKey): a ramp or wall ride added and taken away again
++  // leaves the plan view as it was, and the line kept from the build that had it would make this
++  // build depend on what was built before it (tunnel3 round D: a tunnel fit changed with history).
++  const edgeMargin = file.road.barriers === 'walls' ? 3 : 2.5
++  const lineKey = racingLineKey(S, pinned, edgeMargin)
+   let reuseOffset: Float32Array | undefined
+-  if (previous && previous.samples.count === S.count && previous.file.id === file.id) {
++  if (previous && prev?.lineKey === lineKey && previous.samples.count === S.count && previous.file.id === file.id) {
+     let same = true
+     for (let i = 0; i < S.count && same; i += 7) same = Math.abs(previous.samples.px[i] - S.px[i]) < 1e-3 && Math.abs(previous.samples.pz[i] - S.pz[i]) < 1e-3
+     if (same) reuseOffset = previous.racingLine.offset
+   }
+-  const racingLine = makeRacingLine({ samples: S, length: L, pinned, fast, ramps: rampSpots.map((r) => r.s), edgeMargin: file.road.barriers === 'walls' ? 3 : 2.5, reuseOffset })
++  const racingLine = makeRacingLine({ samples: S, length: L, pinned, fast, ramps: rampSpots.map((r) => r.s), edgeMargin, reuseOffset })
+ 
+   const noPosts: { s0: number; s1: number }[] = []
+   // Round a loop: nothing beside the mouth or under the way out (the loop's legs stand there).
+@@ -495,6 +515,7 @@ export function buildTrack(file: ResolvedTrackFile, params: Record<string, numbe
+     nat,
+     natGrid,
+     envKey,
++    lineKey,
+     buildMs: now() - t0,
+     rampSolids: ramps.solids,
+     thickness: c.thickness,
+diff --git a/src/track/road.ts b/src/track/road.ts
+index 7aad7d9..fffcd13 100644
+--- a/src/track/road.ts
++++ b/src/track/road.ts
+@@ -39,7 +39,7 @@ import { averagedHeight, shoulderHeight, type NaturalTerrain } from './terrain'
+ import { arcLengthAtParam, nodeAtLength, sampleClosedSpline } from './spline'
+ import { clamp, smoothstep } from './noise'
+ import { shapeBankRolls } from './bankRolls'
+-import { finishTunnels, planTunnelDigs, type TunnelKeepClear, type TunnelSamples } from './tunnels'
++import { finishTunnels, planTunnelDigs, type TunnelDigs, type TunnelKeepClear, type TunnelPlanInput, type TunnelSamples } from './tunnels'
+ 
+ const G = 9.81
+ /** Target spacing of the final samples, metres. */
+@@ -243,6 +243,32 @@ function pointBlend(at: number, n: number): { i: number; j: number; w: number }
+  * `bankMaxDeg` is the auto-bank cap in effect (the file's, or the live slider's).
+  */
+ export function buildCenterline(file: ResolvedTrackFile, bankMaxDeg: number, nat: NaturalTerrain): Centerline {
++  const base = centerlineBase(file, bankMaxDeg, nat)
++  const tunnelDigs = planTunnelDigs(tunnelPlanInput(base, base.pieces, nat))
++  for (let k = 0; k < base.nb; k++) base.by[k] -= tunnelDigs.dig[k]
++  return centerlineAfterTunnels(nat, base, tunnelDigs)
++}
++
++/**
++ * The tunnel planner on its own, for the editor's quick check (src/editor/tunnelPlace.ts): the road's
++ * centre line is worked out once (everything a Tunnel piece can't change), then `plan(pieces)` plans
++ * the tunnels for `pieces`, which must differ from `file.pieces` in Tunnel pieces only. Each plan is
++ * the one buildCenterline makes for those pieces, at a small part of the cost. The centre line itself
++ * is never changed, so one planner answers any number of questions.
++ */
++export function tunnelPlanner(file: ResolvedTrackFile, bankMaxDeg: number, nat: NaturalTerrain): (pieces: ResolvedTrackFile['pieces']) => TunnelDigs {
++  const base = centerlineBase(file, bankMaxDeg, nat)
++  return (pieces) => planTunnelDigs(tunnelPlanInput(base, pieces, nat))
++}
++
++type CenterlineBase = ReturnType<typeof centerlineBase>
++
++function tunnelPlanInput(b: CenterlineBase, pieces: ResolvedTrackFile['pieces'], nat: NaturalTerrain): TunnelPlanInput {
++  return { pieces, baseSOfAt: b.baseSOfAt, nb: b.nb, dsb: b.dsb, Lb: b.Lb, bx: b.bx, by: b.by, bz: b.bz, bHalf: b.bHalf, bBank: b.bBank, nat, keepClear: b.keepClear, walled: !b.pivotLow, overSlab: SLAB_THICKNESS, curvature: b.bCurv, atOfBase: b.atOfBase }
++}
++
++/** The centre line up to the tunnels: heights, samples, banking, where loops sit, and what a tunnel must keep clear of. */
++function centerlineBase(file: ResolvedTrackFile, bankMaxDeg: number, nat: NaturalTerrain) {
+   const road = file.road
+   const pts = road.points
+   const np = pts.length
+@@ -462,8 +488,12 @@ export function buildCenterline(file: ResolvedTrackFile, bankMaxDeg: number, nat
+     const f = seg > 0 ? (sd - dense.cum[j]) / seg : 0
+     return (dense.at[j] + (dense.at[j + 1] - dense.at[j]) * f) % np
+   }
+-  const tunnelDigs = planTunnelDigs({ pieces, baseSOfAt, nb, dsb, Lb, bx, by, bz, bHalf, bBank, nat, keepClear, walled: !pivotLow, overSlab: SLAB_THICKNESS, curvature: bCurv, atOfBase })
+-  for (let k = 0; k < nb; k++) by[k] -= tunnelDigs.dig[k]
++  return { road, np, pivotLow, dense, Lb, nb, dsb, sStart, bx, by, bz, baseSOfAt, bHalf, bOverW, bCurv, loopSpecs, bBank, bLift, pieces, keepClear, atOfBase }
++}
++
++/** The rest of the centre line, once the tunnels have dug the road down (`base.by` already lowered). */
++function centerlineAfterTunnels(nat: NaturalTerrain, base: CenterlineBase, tunnelDigs: TunnelDigs): Centerline {
++  const { np, dense, Lb, nb, dsb, sStart, bx, by, bz, baseSOfAt, bHalf, bOverW, loopSpecs, bBank, bLift, pieces } = base
+ 
+   // ---- base tangents (3D) ----
+   const btx = new Float64Array(nb)
