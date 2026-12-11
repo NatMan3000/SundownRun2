@@ -38,7 +38,7 @@ Open `https://127.0.0.1:5211/?mp=1&name=DAD` in two browsers (click through the 
    - Session duration: 1 month.
    - Policy "Sundown players", action Allow, Include: Emails `<your Google address>` and `<Josh's email>`.
    - Login methods: Google (already set up for the other apps) and One-time PIN (Josh gets a code by email).
-   - Check the policy's own Session Duration says "Same as application session timeout". A policy duration overrides the app's (the Admin Login policy once forced a daily login on Nexus: `~/Dev/HomeLab/docs/cloudflare.md` § Session Duration Precedence).
+   - Check the policy's own Session Duration says "Same as application session timeout". A policy duration overrides the app's (the Admin Login policy once forced a daily login on Nexus: `~/Dev/HomeLab/kb/cloudflare.md` § Session Duration Precedence).
 
 5. **Switch on the track library.** Online, every track a player draws saves itself to the library under their login, and the editor Library's Everyone's tracks lists everyone's (by player name; emails are never shown or stored). It is off, and says so, until the Worker knows the Access app's AUD tag:
    - Zero Trust > Access controls > Applications > the `sundown.nathans-lab.fyi` app > Overview (or Edit > Basic information) > copy **Application Audience (AUD) Tag**.
