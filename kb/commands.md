@@ -3,6 +3,7 @@ type: reference
 title: "Sundown Run II command table"
 description: "Every bun script for running, checking, deploying and proving Sundown Run II: tracks, physics, multiplayer, online copy, phone gates, iOS simulator, icons."
 created: 2026-11-15
+topics: [sundown-run-2, commands, bun-scripts, deploy, checks]
 ---
 # Sundown Run II commands
 

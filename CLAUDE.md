@@ -24,13 +24,13 @@ Guidance for Claude Code sessions working in this repository.
 | Deploy the online copy (after `bunx wrangler login`). Standing yes (Nathan, D7, 3 Nov 2026): once a change has passed its checks and been committed and pushed, run it without asking, then tell him it is live. It covers game and Worker code only: Cloudflare Access apps or policies, the custom domain, workers.dev or preview URLs, and Worker secrets still need his yes first | `bun run cloud:deploy` |
 | Regenerate Josh's workshop | `bun run learn` -> `Learn To Code.html` (commit it) |
 
-More commands (multiplayer, online copy and library import, phone gates, the iOS simulator, icons): `docs/commands.md`. The iOS simulator never gates a deploy: Chrome at the phone windows plus the diff read is enough (Nathan, 5 Nov 2026).
+More commands (multiplayer, online copy and library import, phone gates, the iOS simulator, icons): `kb/commands.md`. The iOS simulator never gates a deploy: Chrome at the phone windows plus the diff read is enough (Nathan, 5 Nov 2026).
 
 Ports: `~/Dev/.claude/rules/reserved-ports.md` (this project: 5201 to 5203, build-worker servers 5210-5219, checker previews 5220-5239).
 
 ## Inspecting a running game
 
-`src/core/devHandles.ts` is the contract: every build, dev and production, exposes `window.__game`, `window.__dev` (`__dev.help()` lists its commands), `window.__perf`, `window.__events` and the URL switches (`?track=`, `?mode=`, `?demo=1` and the rest). The full list, with the report, library and share endpoints, is in `docs/dev-handles.md`. Test the report and share endpoints only against a fake GitHub (`SR2_ISSUES_API`, `bun run test:share`), never the real public repository.
+`src/core/devHandles.ts` is the contract: every build, dev and production, exposes `window.__game`, `window.__dev` (`__dev.help()` lists its commands), `window.__perf`, `window.__events` and the URL switches (`?track=`, `?mode=`, `?demo=1` and the rest). The full list, with the report, library and share endpoints, is in `kb/dev-handles.md`. Test the report and share endpoints only against a fake GitHub (`SR2_ISSUES_API`, `bun run test:share`), never the real public repository.
 
 Checking a change: a production build (`bunx vite build`, then `bunx vite preview` on a 5220-5239 port) is what counts, not the dev server. Frame cost is measured as max(CPU, GPU) with a GPU timer query, over a `?demo=1` drive at the high preset; the budget table is in `CONSTITUTION.md` section 2. The GPU is shared with anything else probing, so measure perf with nothing else running.
 

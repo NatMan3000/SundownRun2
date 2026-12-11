@@ -3,6 +3,7 @@ type: reference
 title: "Sundown Run II dev handles and URL switches"
 description: "The window.__game, __dev, __perf and __events handles, the URL switches, and the report, library and share API endpoints used to inspect a running game."
 created: 2026-11-15
+topics: [sundown-run-2, dev-handles, url-switches, debugging, api-endpoints]
 ---
 # Sundown Run II dev handles
 
