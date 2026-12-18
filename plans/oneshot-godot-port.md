@@ -45,8 +45,10 @@ Nathan, 18 Dec 2026: "My goal now is a prompt that I will give to a new agent wi
 
 ## Interview
 
+- Nathan, 18 Dec 2026, after the first draft: "Doesn't matter about licensed assets, this is just a private project not for wider release. It seems like you suggested cross play between the current and new, but that is not a requirement. The josh learning to code thing is not really a requirement either." Cut: CREDITS.md, the Godot-to-browser multiplayer line, the knob file and GDScript lines.
+
 - D1-D4 and Q1 (platforms, scope, assets, picture of done) were withdrawn. Nathan, 18 Dec 2026: "I don't really want it to create a new game from scratch. I like the game how it is. I just want to see what this model can do for an existing game. So I don't want to constrain it too much, I just want to give it enough technical detail in order to know what it's aiming for."
-- Result: the same game at full parity, the platform and the approach are the model's call, outside assets allowed with a credits log, and Josh's Windows laptop is the one hard target.
+- Result: the same game at full parity, the platform and the approach are the model's call, any assets allowed, and Josh's Windows laptop is the one hard target.
 
 ## Cold read
 
@@ -59,7 +61,7 @@ Run it in a T3 Codex thread rooted at `~/Dev/SundownRunGodot` (an empty git repo
 ```text
 ## What this is
 
-Sundown Run II is a 3D neon synthwave driving game I've been building with my son Josh (12) since October. He plays it, draws his own tracks in its road editor, and is starting to change its code. It's a browser game (Vite, React 19, TypeScript, three.js through react-three-fiber, Rapier physics, about 105k lines), and we like it as it is.
+Sundown Run II is a 3D neon synthwave driving game I've been building with my son Josh (12) since October. He plays it and draws his own tracks in its road editor. It's a browser game (Vite, React 19, TypeScript, three.js through react-three-fiber, Rapier physics, about 105k lines), and we like it as it is.
 
 I want to see what you can do with an existing game. Port Sundown Run II to Godot and make it better in every way you can, the look above all: the same game, driven the same way on the same tracks, but looking and sounding like a game you'd buy rather than a browser demo. How you get there is up to you. Push it as far as you can, then keep going.
 
@@ -80,16 +82,15 @@ All in `~/Dev/SundownRun2`:
 
 ## What "the same game" means
 
-- Every track is still one file in SR2's format, and loads and plays from that file. A track Josh draws in either version plays in the other, on the same road: sample points along each built road (position, bank, width) should match what SR2's builder makes from the same file, run in the clone. Ghosts and records can use your own format. The road builder (`src/track/build.ts` and its neighbours: the banked ribbon, loops, wall rides, tunnels, bridges, the terrain blended up to the road) is the hardest part to port and the most important to get right.
+- Every track is still one file in SR2's format, and loads and plays from that file. Built from the same file, the road is the same road: sample points along it (position, bank, width) should match what SR2's builder makes, run in the clone. Ghosts and records can use your own format. The road builder (`src/track/build.ts` and its neighbours: the banked ribbon, loops, wall rides, tunnels, bridges, the terrain blended up to the road) is the hardest part to port and the most important to get right.
 - It drives the same. Constitution section 3 and `src/vehicle/tuning.ts` are the spec, and they took weeks of playing to settle. Driven side by side, a lap of any track should feel the same, or better in a way you can name.
-- Anything a player can do in SR2 they can do in yours: every mode, the Ai racers, the stunt park, tricks, the ghost, rewind, the garage, music, settings, the road editor (in the game, with the same pieces) and multiplayer. Build the full list from SR2's source and `TASKS.md` at the start, and keep it in `PROGRESS.md` as your parity checklist. For multiplayer, the best result is a Godot car and a browser car in the same LAN room, speaking SR2's wire protocol (`src/net/protocol.ts`; the relay's brain is `server/relayCore.ts`).
+- Anything a player can do in SR2 they can do in yours: every mode, the Ai racers, the stunt park, tricks, the ghost, rewind, the garage, music, settings, the road editor (in the game, with the same pieces) and multiplayer. Build the full list from SR2's source and `TASKS.md` at the start, and keep it in `PROGRESS.md` as your parity checklist.
 - The same controls (the table in section 3): keyboard and Xbox controller, whichever was touched last wins.
-- Josh's door: `src/core/config.ts` is his knob file, every value a player can feel, commented for a 12-year-old. Keep that: one plain-language knob file he can open and change in the Godot editor. Use GDScript unless you have a strong reason not to, because he's learning to code on this.
 - The same identity: Neon Sundown (section 1). Better, not different. Keep the colour meanings (cyan player, magenta track, amber caution, mint boost, violet pickups). For music, we preferred SR2's original procedural band to the newer house mix for driving, so keep its sound there; the title screen uses the house sound.
 
 ## Where "better" is
 
-That's your call, and it's the point of this. Godot can do things the browser version can't: the Forward+ renderer with global illumination, volumetric fog, screen-space reflections on the wet road, neon that actually lights what's around it, GPU particles, decals, real shadows, temporal upscaling, compositor effects, and Jolt physics. Free-licensed assets (CC0 and similar) and your own image generation are allowed: list every outside asset in `CREDITS.md` with its source and licence. Sound, menus, HUD and game feel are all in scope too.
+That's your call, and it's the point of this. Godot can do things the browser version can't: the Forward+ renderer with global illumination, volumetric fog, screen-space reflections on the wet road, neon that actually lights what's around it, GPU particles, decals, real shadows, temporal upscaling, compositor effects, and Jolt physics. Any assets are fine, downloaded or generated: this is a private project, never released. Sound, menus, HUD and game feel are all in scope too.
 
 What we've already rejected: glow on everything so nothing reads, flat purple gradients, unlit black voids, pure primary colours, decorative gates, arches or gantries over the road, a volcano theme, and radio voices.
 
