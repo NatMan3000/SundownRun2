@@ -94,7 +94,7 @@ What has to carry over:
 Where better is: that's your call, and it's the point of this. Godot can do what the browser can't: the Forward+ renderer with global illumination, volumetric fog, reflections on the wet road, neon that actually lights what's around it, GPU particles, decals, real shadows, temporal upscaling, compositor effects, and Jolt physics. Any assets are fine, downloaded or generated: this is a private project that will never be released. Before you build the look, take SR2 screenshots and use your image generator to make reference images of the target (sundown, night, boosting, inside a tunnel, the garage), then judge your own renders against them.
 
 Technical facts:
-- Godot isn't installed. 4.8 stable reportedly came out on 10 Dec 2026: check, and use the newest stable.
+- Godot 4.8 stable is installed (`godot` on the PATH, `/Applications/Godot.app`; `godot --version` gives 4.8.stable.official.6b1d9928d). Its export templates aren't installed yet.
 - Machines: this Mac (Apple M5 Max) and Josh's Windows laptop, which has an integrated GPU. He plays on the laptop, so a Windows export is required, and it must hold 60 fps on some preset there.
 - Section 2's effect bans, light count and draw-call caps were set for WebGL in a browser, so they don't bind you; its 60 fps line does. Hold 60 fps at 1920x1080 on this Mac at your top preset.
 - Build your test hooks early, the way SR2 has `__dev`, `?cam=` and `?demo=1`: named scenes (each track at a set spot and time of day), state and frame-time counters, and scripted drives that use the real controls.
