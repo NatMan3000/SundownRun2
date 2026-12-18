@@ -5,7 +5,7 @@ description: Done spec and one-shot prompt for a Codex (GPT-6.3-Astra) build tha
 created: 2026-12-18
 status: ready
 mode: deep
-target: GPT-6.3-Astra via Codex, effort persistent
+target: GPT-6.3-Astra via Codex, Persistent mode (/goal)
 ---
 
 # OneShot - Sundown Run in Godot
@@ -54,73 +54,77 @@ Nathan, 18 Dec 2026: "My goal now is a prompt that I will give to a new agent wi
 
 - Read 1 (Sonnet, 18 Dec 2026): fixed in the prompt: section 2 effect bans are WebGL-only, parity checklist built from source into PROGRESS.md, drawn-track match proved by sample points against SR2's builder, ghosts in their own format, editor in-game with the same pieces, title music exception, "about" thresholds from SR2's checks, Windows export path, no login or paid asset sites. Left to the builder on purpose (Nathan: "I don't want to constrain it too much"): port idiom, physics engine, knob file shape, audio method, renderer. No second read: the fixes were small and the rest is deliberately open.
 
+## Research: prompting GPT-6.3-Astra (18 Dec 2026)
+
+Read through a fetch agent; quotes are from its report, not checked word for word.
+- Goal shape: Outcome, Constraints, Verification; in Codex CLI `/goal` turns on Persistent mode on supported models, and "the goal text becomes both the first prompt and the completion criteria" [web, learn.chatgpt.com/docs/long-running-work].
+- Prune: start with the result, not steps; keep "the one or two boundaries that matter most" [web, learn.chatgpt.com/docs/prompting, summarised page].
+- Persistent mode: up to 24 h on one task, effort fixed while on, "can use substantially more tokens" [web, developers.openai.com/api/docs/guides/persistent-reasoning; learn.chatgpt.com/docs/whats-new/gpt-63-astra].
+- Weakness: "more likely to continue past warnings or take actions beyond what the user had asked it to do" [web, openai.com/index/introducing-gpt-6-3-astra]. Hence two hard boundaries, stated with their reason.
+- Afterlight (OpenAI's own game build): "Ask for a version you can play early"; say up front what changes at runtime, because a later doorway forced a full lighting rebake; screenshots with where you stood and which way you looked [web, developers.openai.com/blog/building-afterlight-with-astra].
+- Void Explorer: generate reference images of the look before building; build test hooks early (named scenes, state and frame counters, scripted journeys with the real controls); the human judges feel and look, the model measures [web, developers.openai.com/blog/how-to-build-games-with-astra].
+- Secondary reports: leads WebDev Arena for games and 3D; trails Fable 5.2 and Gemini 4 Neon on LiveBench long-running agentic tasks [web, neurohive.io, artificialanalysis.ai; not checked].
+
 ## Prompt
 
-Run it in a T3 Codex thread rooted at `~/Dev/SundownRunGodot` (an empty git repo, made 18 Dec 2026), on GPT-6.3-Astra, Full access (it has to install Godot and run builds), effort `persistent`. Paste everything inside the block.
+Run it on GPT-6.3-Astra in Persistent mode, so it can work for up to a day on its own. In an interactive `codex` session rooted at `~/Dev/SundownRunGodot` (an empty git repo, made 18 Dec 2026), type `/goal` and paste the block as the goal: OpenAI's Codex docs say the goal text is both the first prompt and the completion criteria. In a T3 Codex thread, pick effort `persistent` instead (it is in the model's effort list here; not yet tried in T3). Full access, so it can install Godot and run builds. Persistent mode uses usage limits much faster.
 
 ```text
-## What this is
+## Outcome
 
-Sundown Run II is a 3D neon synthwave driving game I've been building with my son Josh (12) since October. He plays it and draws his own tracks in its road editor. It's a browser game (Vite, React 19, TypeScript, three.js through react-three-fiber, Rapier physics, about 105k lines), and we like it as it is.
+Sundown Run II is a 3D neon synthwave driving game I've built with my son Josh (12) since October. It's a browser game (Vite, React 19, TypeScript, three.js through react-three-fiber, Rapier physics, about 105k lines), and we like it as it is.
 
-I want to see what you can do with an existing game. Port Sundown Run II to Godot and make it better in every way you can, the look above all: the same game, driven the same way on the same tracks, but looking and sounding like a game you'd buy rather than a browser demo. How you get there is up to you. Push it as far as you can, then keep going.
+I want to see what you can do with an existing game. Port it to Godot as native Mac and Windows apps, and make it look and sound like a game you'd buy rather than a browser demo. It stays the same game: the same tracks, the same feel in the hand, and everything a player can do now. Make it better in every way you can find, the look above all. How you do it is your call. Push it as far as you can, then keep going.
 
-## Where things are
+Get a playable build of one track running early, so I can drive it and steer you, then widen out to the whole game.
 
-- The game: `~/Dev/SundownRun2`. It's read-only for you: never edit, build, install in, run scripts in, commit to or push it. Josh plays it, and its online copy deploys from it.
-- Your project: `~/Dev/SundownRunGodot`, an empty git repo made for this. Everything you make goes here.
-- To run, build or measure the web version, clone it into your project: `git clone ~/Dev/SundownRun2 reference/sr2` (`reference/` is gitignored), then `bun install` in the clone. The clone leaves out the GitHub key on purpose: never copy `github-token.txt` from the original.
+## Context
 
-## Read first
+Read these in `~/Dev/SundownRun2`: `CLAUDE.md`; `CONSTITUTION.md` (section 1 is the art direction, section 3 the feel standard with numbers, section 7 every change we made after playing it); `tracks/README.md` and the five `tracks/*.json`; `TASKS.md`; `kb/dev-handles.md`; `kb/commands.md`; `.claude/rules/sr2-track-editor-gotchas.md`.
 
-All in `~/Dev/SundownRun2`:
-- `CLAUDE.md`: architecture, the folder map, and the engine gotchas that each cost a rework.
-- `CONSTITUTION.md`: section 1 is the art direction, section 2 the performance budget, section 3 the feel standard (how the car must drive, with numbers), and section 7 is every change Josh and I made after playing it. It's the most precise description of the game there is.
-- `tracks/README.md` and `tracks/*.json`: the track format and the five tracks.
-- `TASKS.md`, `kb/dev-handles.md` (the URL switches and `window.__game` / `__dev` / `__perf` handles for driving and measuring the web build) and `kb/commands.md`.
-- `.claude/rules/sr2-track-editor-gotchas.md`: the road builder's traps.
+What has to carry over:
+- Tracks are data: each one is a single file in SR2's format, and the game builds the whole world from it. Built from the same file, your road is the same road: sample points along it (position, bank, width) match what SR2's builder makes, run in a clone. The road builder (`src/track/build.ts` and its neighbours: the banked ribbon, loops, wall rides, tunnels, bridges, terrain blended up to the road) is the hardest part to port.
+- Built while the game runs, not ahead of time: time of day runs from sundown to night as a setting, and the road editor makes new tracks in the game. So the lighting can't rest on a bake made ahead of time for fixed scenes. Work out what can be baked and what has to react.
+- It drives the same: section 3 and `src/vehicle/tuning.ts` are the spec, and they took weeks of playing to settle.
+- Everything a player can do: build the full list from SR2's source and `TASKS.md` at the start, and keep it in `PROGRESS.md` as your parity checklist. That covers the modes, the Ai racers, the stunt park, tricks, the ghost, rewind, the garage, music, settings, the road editor (in the game, with the same pieces) and LAN multiplayer between copies of yours. Ghosts and records can use your own format.
+- The controls in section 3's table: keyboard and Xbox controller, whichever was touched last wins.
+- The identity: Neon Sundown (section 1). Better, not different. Keep the colour meanings: cyan player, magenta track, amber caution, mint boost, violet pickups. For music, keep the sound of SR2's original procedural band for driving; the title screen uses the house sound.
+- Already rejected: glow on everything so nothing reads, flat purple gradients, unlit black voids, pure primary colours, decorative gates, arches or gantries over the road, a volcano theme, and radio voices.
 
-## What "the same game" means
+Where better is: that's your call, and it's the point of this. Godot can do what the browser can't: the Forward+ renderer with global illumination, volumetric fog, reflections on the wet road, neon that actually lights what's around it, GPU particles, decals, real shadows, temporal upscaling, compositor effects, and Jolt physics. Any assets are fine, downloaded or generated: this is a private project that will never be released. Before you build the look, take SR2 screenshots and use your image generator to make reference images of the target (sundown, night, boosting, inside a tunnel, the garage), then judge your own renders against them.
 
-- Every track is still one file in SR2's format, and loads and plays from that file. Built from the same file, the road is the same road: sample points along it (position, bank, width) should match what SR2's builder makes, run in the clone. Ghosts and records can use your own format. The road builder (`src/track/build.ts` and its neighbours: the banked ribbon, loops, wall rides, tunnels, bridges, the terrain blended up to the road) is the hardest part to port and the most important to get right.
-- It drives the same. Constitution section 3 and `src/vehicle/tuning.ts` are the spec, and they took weeks of playing to settle. Driven side by side, a lap of any track should feel the same, or better in a way you can name.
-- Anything a player can do in SR2 they can do in yours: every mode, the Ai racers, the stunt park, tricks, the ghost, rewind, the garage, music, settings, the road editor (in the game, with the same pieces) and multiplayer. Build the full list from SR2's source and `TASKS.md` at the start, and keep it in `PROGRESS.md` as your parity checklist.
-- The same controls (the table in section 3): keyboard and Xbox controller, whichever was touched last wins.
-- The same identity: Neon Sundown (section 1). Better, not different. Keep the colour meanings (cyan player, magenta track, amber caution, mint boost, violet pickups). For music, we preferred SR2's original procedural band to the newer house mix for driving, so keep its sound there; the title screen uses the house sound.
+Technical facts:
+- Godot isn't installed. 4.8 stable reportedly came out on 10 Dec 2026: check, and use the newest stable.
+- Machines: this Mac (Apple M5 Max) and Josh's Windows laptop, which has an integrated GPU. He plays on the laptop, so a Windows export is required, and it must hold 60 fps on some preset there.
+- Section 2's effect bans, light count and draw-call caps were set for WebGL in a browser, so they don't bind you; its 60 fps line does. Hold 60 fps at 1920x1080 on this Mac at your top preset.
+- Build your test hooks early, the way SR2 has `__dev`, `?cam=` and `?demo=1`: named scenes (each track at a set spot and time of day), state and frame-time counters, and scripted drives that use the real controls.
+- Split the work among agents where it helps.
+- If you run the clone, use ports 5220-5239. 5201-5203 belong to the live game.
 
-## Where "better" is
+## Constraints
 
-That's your call, and it's the point of this. Godot can do things the browser version can't: the Forward+ renderer with global illumination, volumetric fog, screen-space reflections on the wet road, neon that actually lights what's around it, GPU particles, decals, real shadows, temporal upscaling, compositor effects, and Jolt physics. Any assets are fine, downloaded or generated: this is a private project, never released. Sound, menus, HUD and game feel are all in scope too.
+1. `~/Dev/SundownRun2` is read-only: never edit, build, install in, run scripts in, commit to or push it, because Josh plays it and its online copy deploys from it. To run or measure the web version, clone it into your project (`git clone ~/Dev/SundownRun2 reference/sr2`; `reference/` is gitignored), and never copy `github-token.txt`.
+2. Nothing leaves this Mac: no publishing, deploying, posting to GitHub or any site, and no paid services or asset sites that need a login. Stop and ask before any of those.
 
-What we've already rejected: glow on everything so nothing reads, flat purple gradients, unlit black voids, pure primary colours, decorative gates, arches or gantries over the road, a volcano theme, and radio voices.
+Everything else, decide, note it in `DECISIONS.md` with why, and carry on. If an approach gets stuck, change approach and keep going.
 
-## Technical facts
+## Done when
 
-- Godot isn't installed. 4.8 stable reportedly came out on 10 Dec 2026: check, and use the newest stable. Before you pick a renderer, check what its web export supports.
-- Machines: this Mac (Apple M5 Max) and Josh's Windows laptop, which has an integrated GPU. He plays on the laptop, so a Windows export is required and it must hold 60 fps on some preset there. Web and phone are optional, because SR2 keeps serving those.
-- Performance: section 2's effect bans, light count and draw-call caps were set for WebGL in a browser, so they don't bind you; its 60 fps line does. Hold 60 fps at 1920x1080 on this Mac at your top preset, with presets that step down for Josh's laptop.
-- Ports, if you run the clone: preview servers and a test relay on 5220-5239. Not 5201-5203, which belong to the live game. Skip any asset site that needs a login or payment.
-- It's a long job. Keep `PROGRESS.md` in your repo, written so you can pick the work up cold after a context reset, and `DECISIONS.md`, with one line per big call and why. Commit as you go. There's no remote, which is fine.
-
-## Proof
-
-Show it, don't claim it:
-- A comparison page (`docs/compare/index.html`) with pairs of screenshots: each track at the same spot and time of day in SR2 (from the clone, with `bun run probe`) and in yours, at sundown and at night.
-- Frame times for a scripted demo lap of every track at each preset on this Mac.
-- The section 3 feel checks as automated tests that run from the command line with no window open, with the same numbers (the handbrake tap settling, braking mid-corner, landings, loops and wall rides, the 180), plus every track loading from its file and the Ai finishing a lap. Where section 3 says "about", take the threshold from SR2's own checks and tuning.
+Each line is shown, not claimed:
+- A comparison page (`docs/compare/index.html`): pairs of screenshots, SR2 (from the clone, with `bun run probe`) beside yours, every track at the same spot, heading and time of day, at sundown and at night, with your reference images alongside.
+- A frame-time table: a scripted demo lap of every track at each preset on this Mac, 60 fps held at the top preset.
+- The section 3 feel checks as automated tests, run from the command line with no window open, with the same numbers: the handbrake tap settling, braking mid-corner, landings, loops and wall rides, the 180. Where section 3 says "about", take the threshold from SR2's own checks and tuning. Plus every track loading from its file, its road matching SR2's sample points, and the Ai finishing a lap.
+- Every item on the `PROGRESS.md` parity checklist working, or listed as not done.
 - A Windows build exported to `export/windows/` (gitignored; unsigned is fine).
-- Before you report, hand the comparison page and this whole section to a fresh agent that didn't write the code, have it try to prove each line false, and fix what it finds. Anything you couldn't prove is reported as unproven.
-- Only Josh and I can test the controller feel and the game on Josh's laptop: say exactly what we should try.
+- Before you report, hand the comparison page and this section to a fresh agent that didn't write the code, have it try to prove each line false, and fix what it finds. Anything you couldn't prove is reported as unproven.
 
-## Judgement
+## Working
 
-- Feel beats looks, looks beat feature count, 60 fps beats any one effect.
-- Decide everything else yourself, note it in `DECISIONS.md`, and carry on. Don't stop to ask.
-- Stop only before anything that would touch `~/Dev/SundownRun2` or its online copy, publish or deploy anywhere, post to GitHub, or spend money.
+It's a long job. Keep `PROGRESS.md` so you can pick the work up cold after a context reset, and commit as you go (there's no remote, which is fine). When I send a message mid-run after playing a build, fold it in and carry on.
 
 ## When you finish
 
-A short report: what you built, the path to the comparison page, the frame-time table, where it's at parity and where it isn't yet, where it's honestly worse than SR2, and what you'd do next. In anything I read: no em dashes or en dashes, and write "Ai", not "AI".
+A short report: what you built, the path to the comparison page, the frame-time table, where it's at parity and where it isn't yet, where it's honestly worse than SR2, and exactly what Josh and I should try with a controller and on his laptop, since only we can test those. In anything I read: no em dashes or en dashes, and write "Ai", not "AI".
 ```
 
 ## Misses after the run
