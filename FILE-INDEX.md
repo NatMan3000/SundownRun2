@@ -18,6 +18,7 @@
 | `kb/dev-handles.md` | `reference` | `window.__game` / `__dev` / `__perf` handles, URL switches, report, library and share endpoints (moved from CLAUDE.md 2026-11-15) |
 | `.claude/rules/sr2-track-editor-gotchas.md` | `permanent` | Track, editor, phone and shader gotchas, path-scoped (moved from CLAUDE.md 2026-11-15) |
 | `plans/scope-tunnels.md` | `reference` | Tunnels scope (GitHub #9 part 3): options, needs, risks, three stages |
+| `plans/oneshot-godot-port.md` | `plan` | Done spec and paste-ready Codex prompt: port the game to Godot in `~/Dev/SundownRunGodot` and make it look and play better |
 | `cloud/README.md` | `reference` | Online copy on Cloudflare: local try-out, deploy, custom domain, Access setup, budget |
 | `spec/phone-landscape-standard.md` | `reference` | Landscape iPhone standard and decisions ledger (P1-P7) |
 | `spec/phone-editor/plan.md` | `reference` | Road Editor on a phone: what today's touch does, the gesture map, the layouts compared, the ten pieces of Phase B |
